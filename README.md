@@ -14,7 +14,7 @@ Results appear in `out\`. Open the `.eml` file in classic Outlook or another mai
 
 ## Dummy data (no real SAP data needed)
     python3 make_dummy_data.py            # 135 realistic PO lines, 12 fictional vendors, dated today
-    python3 pipeline.py prepare           # all 10 checks pass
+    python3 pipeline.py prepare           # all 11 checks pass
     python3 make_dummy_data.py --broken   # duplicate line, wrong value, USD line, 3 lines cut off
     python3 pipeline.py prepare           # C04, C07, C08, C09, C10 fail, run stops
 Run `make_dummy_data.py` again on the day you demo, because check C03 wants today's extract.
