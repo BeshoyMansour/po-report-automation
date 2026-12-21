@@ -1,0 +1,8 @@
+{
+  "company": "Demo Manufacturing (fictional)",
+  "preparer": "analyst@example.com",
+  "approvers": ["manager@example.com"],
+  "recipients": ["buyers@example.com"],
+  "currency": "EUR",
+  "plants": ["1000", "1100", "2000"]
+}

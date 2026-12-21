@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Purchase order release simulator</title>
+<meta name="claude:search" content="A clickable simulation of a rule-based report automation: an open purchase order export is checked, pivoted and released as an email draft by a manager. It shows data controls, segregation of duties, an audit log and the role of IT. Synthetic data.">
+<style>
+:root{--bg:#f3f5f6;--card:#fff;--ink:#17242e;--mute:#586872;--line:#d5dde1;--acc:#0b5c73;--ok:#1d6b3f;--okbg:#e2f1e7;--bad:#a12a22;--badbg:#f9e4e2;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181d;--card:#17222a;--ink:#e6edf0;--mute:#9db0ba;--line:#2c3b45;--acc:#64b9d1;--ok:#7fd39c;--okbg:#173524;--bad:#ff9c92;--badbg:#431f1c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10181d;--card:#17222a;--ink:#e6edf0;--mute:#9db0ba;--line:#2c3b45;--acc:#64b9d1;--ok:#7fd39c;--okbg:#173524;--bad:#ff9c92;--badbg:#431f1c;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:26px;margin:0;text-wrap:balance}h2{font-size:17px;margin:0 0 10px}p{margin:4px 0}
+.mute{color:var(--mute);font-size:13px}section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-width:100%}
+button{cursor:pointer}button.go{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}tfoot td{font-weight:700}
+.pill{display:inline-block;padding:0 8px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.pass{background:var(--okbg);color:var(--ok)}.fail{background:var(--badbg);color:var(--bad)}
+.banner{padding:10px 12px;border-radius:6px;font-weight:600;margin-top:10px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.step{border:1px solid var(--line);border-top:5px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--card)}
+.step.done{border-top-color:var(--ok)}.step.stop{border-top-color:var(--bad)}.step b{display:block}
+pre{white-space:pre-wrap;background:var(--bg);border-radius:6px;padding:12px;font-size:13px;margin:10px 0 0}
+[hidden]{display:none!important}.tab{display:flex;flex-direction:column;gap:16px;min-width:0}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line)}nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font-weight:600;color:var(--mute)}nav button[aria-selected="true"]{border-bottom-color:var(--acc);color:var(--ink)}
+ol.think{margin:0;padding-left:20px}ol.think li{margin-bottom:6px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.node{flex:1 1 120px;border:2px solid var(--acc);border-radius:8px;padding:8px 10px}.node b{display:block}
+#bp table{min-width:760px}#bp td b{white-space:nowrap}
+</style></head><body><main>
+<header><h1>Purchase order release simulator</h1>
+<p>An SAP-style report is checked, pivoted and turned into an email that only a manager can release.</p>
+<p class="mute">Proof of concept. Synthetic data, rule-based, no AI in the workflow, nothing is sent and no SAP system is connected.</p></header>
+<nav role="tablist" aria-label="Views"><button role="tab" id="t-sim" aria-selected="true">Simulation</button><button role="tab" id="t-bp" aria-selected="false">Blueprint</button></nav>
+<div class="tab" id="sim"><div class="steps" id="steps"></div>
+<section><h2>1. Export from SAP</h2><div class="row">
+<label for="scn">Test case</label><select id="scn">
+<option value="clean">Clean export</option><option value="duplicate">Duplicate PO line</option><option value="missing">Missing vendor name</option>
+<option value="truncated">5 lines lost</option><option value="value">Value edited by hand</option><option value="stale">Yesterday's file</option></select>
+<button class="go" id="run">Run export and checks</button></div></section>
+<section><h2>2. Ten data checks</h2><div class="scroll"><table><tbody id="checks"></tbody></table></div><div id="verdict"></div></section>
+<section><h2>3. Pivot: open value by vendor (EUR)</h2><div class="scroll" id="pivot"></div></section>
+<section><h2>4. Manager releases the email</h2><div class="row">
+<label for="user">Signed in as</label><select id="user"><option value="analyst">Analyst (prepared it)</option><option value="colleague">Colleague</option><option value="manager" selected>Manager</option></select>
+<button class="go" id="rel">Release email</button><button id="tamper">Edit the file after checks</button></div><div id="mail"></div></section>
+<section><h2>Audit log</h2><p class="mute">Each entry carries the fingerprint of the one before it, so an edited line breaks the chain.</p><div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>User</th><th>Detail</th><th>Fingerprint</th></tr></thead><tbody id="log"></tbody></table></div></section>
+<section><h2>Where IT belongs</h2><p>The business owns the data and the decision. IT owns the platform, access and changes. Audit checks both.</p>
+<div class="scroll"><table><thead><tr><th>Step</th><th>Analyst</th><th>Manager</th><th>IT / SAP Basis</th><th>IT governance</th><th>Internal audit</th></tr></thead><tbody>
+<tr><td>Scripting and read-only access</td><td>C</td><td>I</td><td>R</td><td>A</td><td>I</td></tr>
+<tr><td>Export and validate</td><td>R</td><td>A</td><td>C</td><td>I</td><td>I</td></tr>
+<tr><td>Release the email</td><td>I</td><td>R/A</td><td>-</td><td>I</td><td>I</td></tr>
+<tr><td>Change a script or control</td><td>C</td><td>C</td><td>R</td><td>A</td><td>I</td></tr>
+<tr><td>Incident: run blocked or failed</td><td>R</td><td>I</td><td>R</td><td>A</td><td>I</td></tr>
+<tr><td>Access and log review</td><td>C</td><td>C</td><td>C</td><td>A</td><td>R</td></tr></tbody></table></div>
+<p class="mute">R does it, A answers for it, C consulted, I informed. "Zero error" means zero tolerance: one failed check stops the release. It does not mean errors are impossible.</p></section>
+</div><div class="tab" id="bp" hidden><section><h2>Design thinking</h2><ol class="think"><li><b>Need.</b> The manager wants a current open purchase order report by email, when they ask for it.</li><li><b>Manual process.</b> Export from SAP, pivot in Excel, write the email, send.</li><li><b>What can go wrong.</b> Old or incomplete file, duplicate or edited lines, wrong person sends, sent twice.</li><li><b>Controls.</b> Give each risk a check that stops the run.</li><li><b>Build.</b> Automate the steps with fixed rules and no AI in the workflow.</li><li><b>Break it.</b> Feed in bad files and wrong users, and confirm each one is refused.</li><li><b>Ownership.</b> Decide who runs, who approves and where IT is accountable.</li></ol></section><section><h2>Workflow blueprint</h2><div class="flow"><div class="node"><b>1. Extract</b><span class="mute">Get the report</span></div><div class="node"><b>2. Validate</b><span class="mute">10 checks</span></div><div class="node"><b>3. Pivot</b><span class="mute">Vendor by lateness</span></div><div class="node"><b>4. Hold</b><span class="mute">Wait for manager</span></div><div class="node"><b>5. Release</b><span class="mute">Email draft</span></div><div class="node"><b>6. Review</b><span class="mute">Audit log</span></div></div><p class="banner fail">Stop path: a failed check or a refused release ends the run. Nothing goes out.</p></section><section><h2>Step matrix</h2><p class="mute">"Used in this proof of concept" was run and tested. "Company version" is the planned tool and has not been tested.</p><div class="scroll"><table><thead><tr><th>Step</th><th>Design question</th><th>What happens</th><th>Used in this proof of concept</th><th>Company version</th><th>Control</th><th>Owner</th></tr></thead><tbody><tr><td><b>1. Extract</b></td><td>Is this the full report from today?</td><td>Export lines and control totals</td><td>Python demo data standing in for SAP</td><td>SAP GUI Scripting (VBScript)</td><td>Read-only access, no stored password</td><td>Analyst; IT grants access</td></tr><tr><td><b>2. Validate</b></td><td>What would make the report wrong?</td><td>10 checks, any failure stops</td><td>Python</td><td>Power Query</td><td>C01 to C10</td><td>Analyst; IT governance owns rules</td></tr><tr><td><b>3. Pivot</b></td><td>What does the manager need to see?</td><td>Open value by vendor and days late</td><td>Python (openpyxl) with Excel SUMIFS formulas</td><td>Power Query pivot in Excel</td><td>Pivot total equals data total</td><td>Analyst</td></tr><tr><td><b>4. Hold</b></td><td>Has anything changed since the checks?</td><td>Report waits, files are fingerprinted</td><td>Python state file, SHA-256</td><td>SharePoint folder with restricted access</td><td>Change after validation blocks release</td><td>IT owns the platform</td></tr><tr><td><b>5. Release</b></td><td>Who is allowed to send it?</td><td>Manager triggers the email draft</td><td>Python email library (.eml)</td><td>Power Automate and Outlook</td><td>Approver list, no self-approval, once only</td><td>Manager</td></tr><tr><td><b>6. Review</b></td><td>Can we prove what happened?</td><td>Every run and refusal is recorded</td><td>Hash-chained log file</td><td>Central, write-once logging</td><td>Edited lines are detected</td><td>IT governance; internal audit</td></tr></tbody></table></div><p class="mute">This clickable page is built in HTML and JavaScript.</p></section></div></main><script>
+const BASE=[["4500001000","Falcon Packaging",-10,62,559],["4500001001","Beta Castings",24,76,1829],["4500001002","Ember Electronics",-42,221,670],["4500001003","Beta Castings",-42,124,8429],["4500001004","Falcon Packaging",-17,337,7023],["4500001005","Ember Electronics",-25,147,256],["4500001006","Cobalt Plastics",-18,147,2697],["4500001007","Alpha Bearings",-33,52,6374],["4500001008","Cobalt Plastics",-40,314,4483],["4500001009","Ember Electronics",-35,68,6351],["4500001010","Falcon Packaging",28,321,6075],["4500001011","Falcon Packaging",-16,40,900],["4500001012","Alpha Bearings",3,124,1804],["4500001013","Delta Fasteners",-25,330,6127],["4500001014","Cobalt Plastics",-36,112,4524],["4500001015","Ember Electronics",-25,378,4160],["4500001016","Delta Fasteners",-4,143,3748],["4500001017","Beta Castings",6,21,5318],["4500001018","Alpha Bearings",-18,113,5305],["4500001019","Delta Fasteners",-27,334,7667],["4500001020","Beta Castings",-12,131,8980],["4500001021","Ember Electronics",-17,209,6080],["4500001022","Ember Electronics",-39,257,1639],["4500001023","Beta Castings",9,326,2771],["4500001024","Delta Fasteners",22,200,7818],["4500001025","Ember Electronics",23,10,2026],["4500001026","Falcon Packaging",-8,179,1977],["4500001027","Beta Castings",-12,237,203],["4500001028","Ember Electronics",19,59,5039],["4500001029","Beta Castings",24,196,2796],["4500001030","Ember Electronics",-43,170,8155],["4500001031","Cobalt Plastics",-38,162,4073],["4500001032","Ember Electronics",17,45,1553],["4500001033","Ember Electronics",-29,397,2210],["4500001034","Ember Electronics",22,89,4492],["4500001035","Beta Castings",-6,281,3445],["4500001036","Falcon Packaging",11,337,6268],["4500001037","Alpha Bearings",-37,131,3831],["4500001038","Alpha Bearings",-17,306,3920],["4500001039","Alpha Bearings",-16,367,1114],["4500001040","Alpha Bearings",20,174,1310],["4500001041","Cobalt Plastics",-18,347,8103],["4500001042","Falcon Packaging",-14,297,7894],["4500001043","Delta Fasteners",-33,102,1695],["4500001044","Cobalt Plastics",14,221,6885],["4500001045","Falcon Packaging",-38,339,1762],["4500001046","Falcon Packaging",-14,178,1940],["4500001047","Beta Castings",-28,279,7500]];
+const BK=["Not yet due","1-7 days late","8-30 days late","Over 30 days late"];
+const $=id=>document.getElementById(id);
+const eur=c=>(c/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const day=o=>{const d=new Date();d.setDate(d.getDate()+o);return d.toLocaleDateString("sv-SE")};
+const fp=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,"0")};
+const total=r=>r.reduce((a,x)=>a+x.val,0);
+const bk=d=>d>=0?0:d>=-7?1:d>=-30?2:3;
+let st={},log=[],prev="00000000";
+function audit(ev,user,det){const t=new Date().toLocaleTimeString("en-GB");const h=fp(prev+t+ev+user+det);prev=h;log.push([t,ev,user,det,h]);
+ $("log").innerHTML=log.slice().reverse().map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("")}
+function steps(a){const n=[["SAP export","Analyst, access by IT"],["Checks","Rules owned by IT governance"],["Pivot","Analyst"],["Email draft","Manager"]];
+ $("steps").innerHTML=n.map((x,i)=>'<div class="step '+a[i]+'"><b>'+x[0]+'</b><span class="mute">'+x[1]+"</span><br><span class='mute'>"+({done:"Done",stop:"Blocked","":"Waiting"})[a[i]]+"</span></div>").join("")}
+function run(){
+ const s=$("scn").value;
+ let rows=BASE.map(r=>({po:r[0],v:r[1],due:r[2],q:r[3],p:r[4],val:r[3]*r[4]}));
+ const ctl={n:rows.length,t:total(rows),date:day(s==="stale"?-1:0)};
+ if(s==="duplicate")rows.push({...rows[0]});
+ if(s==="missing")rows[3].v="";
+ if(s==="truncated")rows=rows.slice(0,-5);
+ if(s==="value")rows[7].val=99999900;
+ const pos=rows.map(r=>r.po),dup=pos.filter((p,i)=>pos.indexOf(p)!==i),wrong=rows.filter(r=>r.q*r.p!==r.val).map(r=>r.po);
+ const c=[["C01 Input files present",true,""],["C02 Column layout unchanged",true,""],
+ ["C03 Extract is from today",ctl.date===day(0),ctl.date],
+ ["C04 Row count matches SAP",rows.length===ctl.n,"file "+rows.length+", SAP "+ctl.n],
+ ["C05 No empty mandatory fields",rows.every(r=>r.v),""],
+ ["C06 Dates and numbers valid",rows.every(r=>r.q>0),""],
+ ["C07 No duplicate PO lines",!dup.length,dup.join(", ")],
+ ["C08 Value = quantity x price",!wrong.length,wrong.join(", ")],
+ ["C09 One currency only",true,"EUR"],
+ ["C10 Total reconciles to SAP",total(rows)===ctl.t,"file "+eur(total(rows))+", SAP "+eur(ctl.t)]];
+ const failed=c.filter(x=>!x[1]).map(x=>x[0].slice(0,3));
+ st={rows,ok:!failed.length,released:false,print:fp(JSON.stringify(rows))};
+ $("checks").innerHTML=c.map(x=>"<tr><td>"+x[0]+'</td><td><span class="pill '+(x[1]?'pass">PASS':'fail">FAIL')+'</span></td><td class="mute">'+x[2]+"</td></tr>").join("");
+ $("verdict").innerHTML=st.ok?'<div class="banner pass">All checks passed. Report is waiting for the manager.</div>':'<div class="banner fail">Stopped at '+failed.join(", ")+'. No report and no email. Fix the data in SAP and export again.</div>';
+ $("mail").innerHTML="";
+ if(st.ok){
+  const names=[...new Set(rows.map(r=>r.v))].sort(),sum=f=>total(rows.filter(f));
+  const cells=f=>BK.map((_,i)=>'<td class="n">'+eur(sum(r=>f(r)&&bk(r.due)===i))+"</td>").join("")+'<td class="n">'+eur(sum(f))+"</td>";
+  $("pivot").innerHTML="<table><thead><tr><th>Vendor</th>"+BK.concat("Total").map(h=>'<th class="n">'+h+"</th>").join("")+"</tr></thead><tbody>"+names.map(n=>"<tr><td>"+n+"</td>"+cells(r=>r.v===n)+"</tr>").join("")+"</tbody><tfoot><tr><td>Grand total</td>"+cells(()=>true)+"</tr></tfoot></table>";
+  audit("PREPARED","analyst",rows.length+" lines, EUR "+eur(total(rows)));steps(["done","done","done",""]);
+ }else{$("pivot").innerHTML='<p class="mute">No pivot is built from data that failed a check.</p>';audit("BLOCKED","analyst","failed "+failed.join(", "));steps(["done","stop","",""])}
+}
+function release(){
+ const u=$("user").value;
+ const why=!st.ok?"no validated report is waiting":u==="analyst"?"the preparer cannot approve their own report (segregation of duties)":u!=="manager"?"user is not an authorised approver":st.released?"this report was already released":fp(JSON.stringify(st.rows))!==st.print?"the file changed after validation":"";
+ if(why){$("mail").innerHTML='<div class="banner fail">Refused: '+why+".</div>";audit("RELEASE_REFUSED",u,why);return}
+ st.released=true;const late=total(st.rows.filter(r=>r.due<0));
+ $("mail").innerHTML='<div class="banner pass">Email draft created. Nothing was sent.</div><pre>To: buyers@example.com\nFrom: manager@example.com\nSubject: Open purchase orders, '+day(0)+": EUR "+eur(late)+" overdue\nAttachment: open_po_"+day(0)+".xlsx\n\nHello team,\n\nattached is the open purchase order report as of "+day(0)+".\n\nOpen lines: "+st.rows.length+"\nOpen value: EUR "+eur(total(st.rows))+"\nOf which overdue: EUR "+eur(late)+"\n\nAll validation controls passed. Released by the manager.</pre>";
+ audit("RELEASED","manager","draft for buyers@example.com");steps(["done","done","done","done"]);
+}
+$("run").onclick=run;$("rel").onclick=release;$("scn").onchange=run;
+$("tamper").onclick=()=>{if(!st.ok){$("mail").innerHTML='<div class="banner fail">There is no validated file to edit.</div>';return}st.rows[0].val+=100;audit("FILE_CHANGED","unknown","one value edited");$("mail").innerHTML='<div class="banner fail">One value was edited. Now try to release the email.</div>'};
+run();
+function show(b){$("sim").hidden=b;$("bp").hidden=!b;$("t-sim").setAttribute("aria-selected",!b);$("t-bp").setAttribute("aria-selected",b)}
+$("t-sim").onclick=()=>{show(false);location.hash="simulation"};$("t-bp").onclick=()=>{show(true);location.hash="blueprint"};
+onhashchange=()=>show(location.hash==="#blueprint");show(location.hash==="#blueprint");
+</script></body></html>
